@@ -58,7 +58,7 @@ input,select{font:inherit;font-size:16px;color:#fff}
 
 <style>
 .tb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--bot) + 14px);width:min(408px,calc(100% - 32px));height:68px;border-radius:34px;background:rgba(30,31,34,.62);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 12px 32px rgba(0,0,0,.55);z-index:20}
-.tb .tr{position:absolute;inset:5px;touch-action:none}
+.tb{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}.tb .tr{position:absolute;inset:5px;touch-action:none}.tb .tabs,.tb .tabs *{pointer-events:none}
 .tb .blob{position:absolute;top:0;bottom:0;width:20%;border-radius:29px;background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.1));backdrop-filter:blur(6px) saturate(220%) brightness(1.2);-webkit-backdrop-filter:blur(6px) saturate(220%) brightness(1.2);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1px 1px rgba(255,255,255,.55),0 6px 18px rgba(0,0,0,.35);transition:left .55s cubic-bezier(.3,1.45,.5,1),transform .38s cubic-bezier(.3,1.6,.5,1)}
 .tb .blob.drag{transition:transform .18s ease}
 .tb .tabs{position:relative;height:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -143,7 +143,7 @@ function planStart() { const r = pYmd(S.settings.race); return addD(r, -dow(r) -
 function weekOf(d) { const days = Math.round((d - planStart()) / DAY); return Math.floor(days / 7) + 1; }
 function dateOf(w, i) { return addD(planStart(), (w - 1) * 7 + i); }
 const phaseOf = (w) => w <= 0 ? 0 : w <= 4 ? 1 : w <= 8 ? 2 : w <= 12 ? 3 : 4;
-const PH = ['Semana 0 · Tests', 'Base', 'Capacidad', 'Específica', 'Pico y taper'];
+const PH = ['Semana 0 · Arranque', 'Base', 'Capacidad', 'Específica', 'Pico y taper'];
 const isDeload = (w) => w === 4 || w === 8 || w === 12;
 const SEQ = { 1: ['Combo'], 2: ['BF', 'HYB'], 3: ['BF', 'CAL', 'HYB'], 4: ['BF', 'CAL', 'BT', 'HYB'], 5: ['BF', 'CAL', 'Z2', 'BT', 'HYB'], 6: ['BF', 'CAL', 'Z2', 'BT', 'HYB', 'Z2'], 7: ['BF', 'CAL', 'Z2', 'BT', 'Z2', 'HYB', 'Z2'] };
 function weekDays(w) { return [...(S.weeks['w' + w]?.days ?? S.settings.days)].sort((a, b) => a - b); }
@@ -159,7 +159,6 @@ function weekSessions(w) {
     return out.map((s) => ({ ...s, n, date: dateOf(w, s.i), key: ymd(dateOf(w, s.i)) }));
   }
   let codes = SEQ[n] || [];
-  if (w <= 0) codes = days.map((_, k) => (k === 0 ? 'TA' : k === 1 ? 'TB' : 'Z2'));
   return days.map((i, k) => ({ i, code: codes[k], n, date: dateOf(w, i), key: ymd(dateOf(w, i)) }));
 }
 const isDone = (key) => !!S.logs[key]?.done;
@@ -187,10 +186,13 @@ const E = (id, n, rx, m, o = {}) => ({ id, n, rx, m, type: 'reps', sets: 3, kg: 
 const rest = (ts, tr) => ({ tk: 'rest', ts, tr });
 const emom = (ts, tr) => ({ tk: 'interval', ts, tr });
 const watch = (tr) => ({ tk: 'watch', tr });
+const amrap = (min) => ({ tk: 'amrap', ts: min * 60, tr: 1 });
+const cd = (min) => ({ tk: 'cd', ts: min * 60, tr: 1 });
 
 // ---------- bloque de barra (desde nivel 3) ----------
 function barra(w, kind) {
-  if (!S.settings.mu || w <= 0 || w >= 16) return [];
+  if (!S.settings.mu || w >= 16) return [];
+  if (w <= 0) w = 1;
   const L = (kg, s, r) => E('lastr', 'Dominada lastrada', s + ' × ' + r + ' con +' + fmt1(kg) + ' kg · descanso 2 min', 'pull', { sets: s, kg, reps: r, ...rest(120, s) });
   const F = kind === 'F';
   if (w <= 3) return F ? [L([10, 12.5, 15][w - 1], 5, 3), E('c2b', 'Dominada pecho a barra', '4 × 3 · descanso 90 s', 'pull', { sets: 4, kg: 0, reps: 3, ...rest(90, 4) })]
@@ -198,29 +200,30 @@ function barra(w, kind) {
   if (w === 4) return F ? [L(10, 3, 3)] : [E('mub', 'Muscle up con banda', '2 × 3', 'mu', { sets: 2, kg: 0, reps: 3, ...rest(120, 2) })];
   if (w <= 7) return F ? [L([15, 17.5, 17.5][w - 5], 4, 3), E('expl', 'Dominada explosiva a la cadera', '4 × 3 · descanso 90 s', 'pull', { sets: 4, kg: 0, reps: 3, ...rest(90, 4) })]
     : [E('muint', 'Muscle up · intentos', '8 intentos de calidad, uno cada 90 s', 'mu', { type: 'int', sets: 8, ...emom(90, 8) })];
-  if (w === 8) return F ? [L(12.5, 3, 3)] : [E('rt1', 'Retest: dominadas estrictas', 'Máximo en fresco', 'pull', { type: 'count', unit: 'reps' }), E('rt2', 'Retest: muscle ups seguidos', 'Máximo en fresco', 'mu', { type: 'count', unit: 'reps' })];
+  if (w === 8) return F ? [L(12.5, 3, 3), E('c2b', 'Dominada pecho a barra', '3 × 3 · descanso 90 s', 'pull', { kg: 0, reps: 3, ...rest(90, 3) })] : [E('muint', 'Muscle up · intentos', '6 intentos de calidad, uno cada 90 s', 'mu', { type: 'int', sets: 6, ...emom(90, 6) })];
   if (w <= 11) return F ? [E('muemom', 'EMOM 8 min · 1 muscle up', 'Un muscle up al inicio de cada minuto', 'mu', { type: 'int', sets: 8, ...emom(60, 8) }), L([15, 17.5, 20][w - 9], 3, 3)]
     : [E('muser', 'Muscle up en series', (w === 11 ? 2 : 4) + ' series de 2 · descanso 2 min', 'mu', { sets: w === 11 ? 2 : 4, kg: 0, reps: 2, ...rest(120, w === 11 ? 2 : 4) })];
   if (w === 12) return F ? [E('muemom', 'EMOM 6 min · 1 muscle up', 'Descarga', 'mu', { type: 'int', sets: 6, ...emom(60, 6) })] : [];
   if (w <= 14) return F ? [E('muemom', 'EMOM 6 min · 1 muscle up', 'Mantener sin fatigar', 'mu', { type: 'int', sets: 6, ...emom(60, 6) }), L(10, 2, 3)]
     : [E('muser', 'Muscle up en series', '3 series de 2–3', 'mu', { sets: 3, kg: 0, reps: 2, ...rest(120, 3) })];
-  return F ? [E('ft1', 'Test: muscle ups seguidos', 'Máximo en fresco', 'mu', { type: 'count', unit: 'reps' }), E('ft2', 'Test: dominada lastrada 3RM', 'Kilos extra para 3 repeticiones', 'pull', { type: 'count', unit: 'kg' })] : [];
+  return F ? [E('muemom', 'EMOM 5 min · 1 muscle up', 'Suelto, sin fatigar', 'mu', { type: 'int', sets: 5, ...emom(60, 5) })] : [E('muser', 'Muscle up en series', '2 series de 2', 'mu', { sets: 2, kg: 0, reps: 2, ...rest(120, 2) })];
 }
 
 // ---------- sesiones ----------
+function hoyW() { return U.hoyW ?? Math.max(0, Math.min(16, curW())); }
 function session(code, w, n) {
   const ph = Math.max(1, Math.min(4, phaseOf(w))), W = wt(), k = (x) => kgp(x, ph);
   const st = (s) => 'Sled Push ' + s + ' m (' + k(W.push) + ' kg)';
   let t = '', mins = 75, b = [];
   if (code === 'TA') {
     t = 'Tests · día 1'; mins = 60;
-    b = [E('wu', 'Calentamiento', '10 min suave + movilidad', 'run', { type: 'check' }), E('t5k', 'Test de 5 km', 'A tope, en llano', 'run', { type: 'run' }),
+    b = [E('wu', 'Calentamiento', '10 min suave + movilidad', 'run', { type: 'check' }), E('t5k', 'Test de 5 km', 'A tope, en llano', 'run', { type: 'run', ...watch(5) }),
       E('tpu', 'Dominadas estrictas máx.', 'En fresco, desde colgado completo', 'pull', { type: 'count', unit: 'reps' }), E('tc2b', 'Dominadas pecho a barra máx.', 'Estrictas', 'pull', { type: 'count', unit: 'reps' }),
       E('tsbd', 'Fondos en barra recta máx.', 'Bloqueo arriba en cada repetición', 'dip', { type: 'count', unit: 'reps' })];
   } else if (code === 'TB') {
     t = 'Tests · día 2'; mins = 60;
-    b = [E('trow', '1.000 m de remo', 'A tope, damper 6', 'erg', { type: 'time', sets: 1 }), E('twb', W.wbr + ' wall balls (' + W.wb + ' kg)', 'Tiempo para el total', 'wb', { type: 'time', sets: 1 }),
-      E('thang', 'Colgada en barra máx.', 'Brazos extendidos', 'grip', { type: 'count', unit: 's' }), E('tst', 'Test de estaciones', 'Opcional: tiempos de cada estación para tus gráficas', 'hyrox', { type: 'sim' })];
+    b = [E('trow', '1.000 m de remo', 'A tope, damper 6', 'erg', { type: 'time', sets: 1, ...watch(1) }), E('twb', W.wbr + ' wall balls (' + W.wb + ' kg)', 'Tiempo para el total', 'wb', { type: 'time', sets: 1, ...watch(1) }),
+      E('thang', 'Colgada en barra máx.', 'Brazos extendidos', 'grip', { type: 'count', unit: 's', ...watch(1) }), E('tst', 'Test de estaciones', 'Opcional: tiempos de cada estación para tus gráficas', 'hyrox', { type: 'sim' })];
   } else if (code === 'BF') {
     t = 'Barra fuerza + pierna + empuje'; mins = 80;
     b = [...barra(w, 'F')];
@@ -230,6 +233,8 @@ function session(code, w, n) {
     b.push([null, E('dip', 'Fondos en paralelas', '3 × (máximo − 2)', 'dip', { kg: 0, reps: 8, ...rest(120, 3) }), E('sbd', 'Fondos en barra recta', '4 × 6', 'dip', { sets: 4, kg: 0, reps: 6, ...rest(120, 4) }), E('dipw', 'Fondos lastrados', '3 × 5', 'dip', { reps: 5, ...rest(120, 3) }), E('dip', 'Fondos', '2 × 8', 'dip', { sets: 2, kg: 0, reps: 8, ...rest(90, 2) })][ph]);
     if (ph < 4) b.push(n >= 4 ? [null, E('pu', 'Flexiones', '2 × 15', 'push', { sets: 2, kg: 0, reps: 15, ...rest(60, 2) }), E('bp', 'Press banca', '3 × 6', 'bench', { reps: 6, ...rest(120, 3) }), E('bp', 'Press banca', '3 × 5', 'bench', { reps: 5, ...rest(120, 3) })][ph]
       : [null, E('dbp', 'Press con mancuernas', '3 × 10', 'press', { reps: 10, ...rest(90, 3) }), E('pp', 'Push press', '3 × 6', 'pp', { reps: 6, ...rest(120, 3) }), E('pp', 'Push press', '3 × 5', 'pp', { reps: 5, ...rest(120, 3) })][ph]);
+    const am = (mn) => isDeload(w) ? mn - 2 : mn;
+    if (ph < 4) b.push([null, E('amr', 'AMRAP ' + am(10) + ' min', '8 burpees + 12 wall balls (' + W.wb + ' kg) + 200 m remo · máximas rondas', 'hyrox', { type: 'count', unit: 'rondas', ...amrap(am(10)) }), E('amr', 'AMRAP ' + am(12) + ' min', '10 BBJ + 15 wall balls (' + W.wb + ' kg) + 250 m SkiErg · máximas rondas', 'hyrox', { type: 'count', unit: 'rondas', ...amrap(am(12)) }), E('amr', 'AMRAP ' + am(15) + ' min a ritmo de carrera', '400 m carrera + 20 m lunges (' + W.sb + ' kg) + 10 BBJ · máximas rondas', 'hyrox', { type: 'count', unit: 'rondas', ...amrap(am(15)) })][ph]);
     b.push([null, E('hb', 'Hollow body', '3 × 30 s', 'core', { type: 'check', ...rest(60, 3) }), E('hr', 'Hollow rocks', '3 × 15', 'core', { type: 'check', ...rest(60, 3) }), E('hkr', 'Elevación de rodillas colgado', '3 × 10', 'core', { type: 'check', ...rest(60, 3) }), E('hb', 'Hollow body', '2 × 30 s', 'core', { type: 'check', ...rest(60, 2) })][ph]);
     if (n === 3 && ph <= 2) b.push(E('z2f', 'Final aeróbico', '20 min en Z2 en bici o remo', 'erg', { type: 'check' }));
     if (n <= 2) b.push(...calRun(w, ph, n));
@@ -249,6 +254,7 @@ function session(code, w, n) {
       b.push([null, E('mp', 'Press militar', '3 × 8', 'press', { reps: 8, ...rest(120, 3) }), E('pp', 'Push press', '4 × 5 · descanso 2 min', 'pp', { sets: 4, reps: 5, ...rest(120, 4) }), E('thr', 'Thruster', '3 × 8', 'thr', { reps: 8, ...rest(120, 3) })][ph]);
     }
     b.push([null, E('est', 'EMOM 10 min', '12 wall balls / 6 BBJ (' + W.wb + ' kg)', 'legst', { type: 'check', ...emom(60, 10) }), E('est', 'Circuito de estaciones', '4 rondas: ' + st(25) + ' + 25 m lunges (' + k(W.sb) + ' kg) + 20 wall balls', 'legst', { type: 'time', sets: 4, ...watch(4) }), E('est', 'Circuito de estaciones', '3 rondas: ' + st(50) + ' + 50 m lunges (' + W.sb + ' kg) + 30 wall balls', 'legst', { type: 'time', sets: 3, ...watch(3) }), E('est', 'Estaciones suaves', '2 rondas: 25 m Sled Push + 25 m lunges + 15 wall balls', 'legst', { type: 'time', sets: 2, ...watch(2) })][ph]);
+    if (ph < 4) b.push(E('amg', 'AMRAP ' + (isDeload(w) ? 6 : 8) + ' min · agarre y core', '40 m Farmers (2 × ' + W.fc + ' kg) + 10 hollow rocks + 5 dominadas', 'grip', { type: 'count', unit: 'rondas', ...amrap(isDeload(w) ? 6 : 8) }));
     if (ph < 4) b.push(E('face', 'Face pull', (ph === 3 ? 2 : 3) + ' × 15 · descanso 60 s', 'face', { sets: ph === 3 ? 2 : 3, reps: 15, ...rest(60, ph === 3 ? 2 : 3) }));
   } else if (code === 'HYB') {
     if (n === 3) b.push(...barra(w, 'T'));
@@ -278,12 +284,13 @@ function session(code, w, n) {
   } else if (code === 'Z2') {
     t = 'Rodaje suave'; mins = 45; b = [E('z2', 'Rodaje en Z2', w === 16 ? '20–25 min muy suave' : '30–60 min a ritmo de conversación', 'run', { type: 'run' })];
   } else if (code === 'Combo') {
-    t = 'Sesión combinada'; mins = 70; b = [...barra(w, 'F').slice(0, 1), E('wu', 'Carrera previa', '10 min en Z2', 'run', { type: 'check' }), E('comp', 'Running comprometido', '4 × (800 m + estación rotando)', 'hyrox', { type: 'time', sets: 4, ...watch(4) })];
+    t = 'Sesión combinada'; mins = 70; b = [...barra(w, 'F').slice(0, 1), E('wu', 'Carrera previa', '10 min en Z2', 'run', { type: 'check' }), E('comp', 'Running comprometido', '4 × (800 m + estación rotando)', 'hyrox', { type: 'time', sets: 4, ...watch(4) }), E('amr', 'AMRAP 8 min', '10 wall balls + 8 burpees + 10 m lunges · máximas rondas', 'hyrox', { type: 'count', unit: 'rondas', ...amrap(8) })];
   } else if (code === 'RACE') {
     t = 'Carrera HYROX'; mins = 90; b = [E('race', 'Mi HYROX', 'Apunta tus tiempos de estación al terminar', 'hyrox', { type: 'sim' })];
   }
   if (isDeload(w)) b = b.map((x) => (x.sets > 2 && x.type === 'reps' ? { ...x, sets: x.sets - 1, tr: x.tr ? x.tr - 1 : x.tr, rx: x.rx + ' · descarga: una serie menos' } : x));
-  b = b.filter(Boolean).map((x, i) => ({ ...x, uid: i + '-' + x.id, p: M[x.m][0], s: M[x.m][1] }));
+  b = b.filter(Boolean).map((x) => { if (x.tk) return x; const q = (x.n + ' ' + x.rx).match(/(\d+)(?:–\d+)? min/); return q ? { ...x, ...cd(+q[1]) } : x; });
+  b = b.map((x, i) => ({ ...x, uid: i + '-' + x.id, p: M[x.m][0], s: M[x.m][1] }));
   return { code, title: t, mins, blocks: b, deload: isDeload(w) };
 }
 function calRun(w, ph, n) {
@@ -324,7 +331,7 @@ function spark(vals, color) {
 function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); }
 
 // ---------- estado de la interfaz ----------
-const U = { tab: 0, stSel: 0, hoyKey: null, bodyM: 0, runT: 0, planW: null, sheet: null, timer: null, page: false };
+const U = { tab: 0, stSel: 0, hoyKey: null, hoyW: null, bodyM: 0, runT: 0, planW: null, sheet: null, timer: null, page: false };
 const TABS = [['Inicio', 'house'], ['Hoy', 'barbell'], ['Plan', 'cal'], ['Cuerpo', 'scales'], ['Running', 'run']];
 const curW = () => weekOf(today0());
 
@@ -343,7 +350,7 @@ function scrInicio() {
   // estaciones
   const tests = Object.entries(S.tests).sort(([a], [b]) => a.localeCompare(b));
   let est = '';
-  if (!tests.length) est = '<div class="empty">Aún no hay tiempos de estaciones. Registra un test o una simulación y aquí verás si mejoras o te estancas.</div>';
+  if (!tests.length) est = '<div class="empty">Aún no hay tiempos de estaciones. Apunta tus tiempos de estación en los entrenamientos o simulaciones y aquí verás si mejoras o te estancas.</div>';
   else {
     const st = STN.map((name, i) => { const d = tests.map(([, v]) => v.s?.[i]).filter((x) => x > 0); if (!d.length) return { name, d, none: true }; const diff = d[d.length - 1] - d[0], pct = d.length > 1 ? diff / d[0] : 0; const trend = d.length < 2 ? 'Primer dato' : pct < -0.02 ? 'Mejora' : pct > 0.02 ? 'Empeora' : 'Estancado'; const color = trend === 'Mejora' ? '#D4FF3F' : trend === 'Empeora' ? '#FF8A3D' : '#A1A1AA'; return { name, d, trend, color, delta: d.length < 2 ? '' : (diff < 0 ? '−' : '+') + Math.abs(diff) + ' s' }; });
     const s = st[U.stSel].none ? st.find((x) => !x.none) : st[U.stSel];
@@ -352,23 +359,40 @@ function scrInicio() {
       '<div class="g2">' + st.map((x, i) => x.none ? '<div class="card" style="gap:4px;padding:12px;border-radius:18px"><span class="sm" style="font-weight:600">' + esc(x.name) + '</span><span class="mute sm">Sin datos</span></div>' : '<button data-a="st" data-i="' + i + '" class="card" style="gap:6px;padding:12px;border-radius:18px;text-align:left;border-color:' + (i === U.stSel ? x.color : 'var(--line)') + '"><span class="row sm" style="font-weight:600"><span>' + esc(x.name) + '</span><span style="color:' + x.color + '">' + (x.trend === 'Mejora' ? '↑' : x.trend === 'Empeora' ? '↓' : '→') + '</span></span><span class="sg" style="font-size:20px;font-weight:700">' + mmss(x.d[x.d.length - 1]) + '</span>' + (x.d.length > 1 ? spark(x.d, x.color) : '') + '<span class="xs" style="font-weight:600;color:' + x.color + '">' + x.trend + (x.delta ? ' · ' + x.delta : '') + '</span></button>').join('') + '</div>';
   }
   return '<header class="hd"><div><p class="sub">' + fdate(t) + ' · ' + (w < 1 ? 'Empieza el ' + fdate(planStart()) : w > 16 ? 'Plan terminado' : 'Semana ' + w) + '</p><h1>Hola, ' + esc(S.settings.name || 'atleta') + '</h1></div><button class="ic" data-a="settings" aria-label="Perfil y ajustes" style="width:48px;height:48px;border-radius:24px;background:var(--lime);color:#0A0A0A;font:700 20px \'Space Grotesk\',sans-serif">' + esc((S.settings.name || '?').trim()[0]?.toUpperCase() || '?') + '</button></header>' +
-    '<section class="card" style="align-items:center;gap:16px"><div class="row" style="width:100%"><h2>Mi progreso</h2><span class="sm mute">' + (w < 1 ? 'Semana 0 · Tests' : w > 16 ? 'Completado' : 'Fase ' + ph + ' · ' + PH[ph]) + '</span></div>' +
+    '<section class="card" style="align-items:center;gap:16px"><div class="row" style="width:100%"><h2>Mi progreso</h2><span class="sm mute">' + (w < 1 ? PH[0] : w > 16 ? 'Completado' : 'Fase ' + ph + ' · ' + PH[ph]) + '</span></div>' +
     '<div style="position:relative;width:220px;height:220px"><svg width="220" height="220" viewBox="0 0 240 240" role="img" aria-label="' + doneW + ' de 16 semanas completadas; ' + ws.done + ' de ' + ws.planned + ' sesiones esta semana"><g transform="rotate(-90 120 120)" fill="none" stroke-width="14">' + segs + inner + '</g></svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span class="sg" style="font-size:48px;font-weight:700;line-height:1">' + label + '</span><span class="sm mute" style="margin-top:6px">' + (daysLeft >= 0 ? daysLeft + ' días para la carrera' : 'de 16 semanas') + '</span></div></div>' +
     '<div class="g2" style="width:100%"><div class="card2" style="gap:4px;padding:12px 14px;border-radius:16px"><span class="sm mute"><i style="display:inline-block;width:8px;height:8px;border-radius:4px;background:var(--lime);margin-right:6px"></i>Plan</span><span class="sg" style="font-size:22px;font-weight:700">' + doneW + '/16</span><span class="sm mute">semanas completadas</span></div><div class="card2" style="gap:4px;padding:12px 14px;border-radius:16px"><span class="sm mute"><i style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#fff;margin-right:6px"></i>Esta semana</span><span class="sg" style="font-size:22px;font-weight:700">' + ws.done + '/' + ws.planned + '</span><span class="sm mute">sesiones hechas</span></div></div></section>' +
     (nxS ? '<button data-a="goHoy" data-k="' + nx.key + '" style="background:var(--lime);color:#0A0A0A;border:0;border-radius:24px;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left"><span style="display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#3A4500">' + (td ? 'Hoy' : fdate(nx.date)) + ' · ' + nxS.mins + ' min' + (isDone(nx.key) ? ' · hecho' : '') + '</span><span class="sg" style="font-size:19px;font-weight:700">' + esc(nxS.title) + '</span></span><span style="width:48px;height:48px;flex:none;border-radius:24px;background:#0A0A0A;color:var(--lime);display:flex;align-items:center;justify-content:center">' + ico('arrow') + '</span></button>' : '') +
-    '<section style="display:flex;flex-direction:column;gap:12px"><div class="row"><h2>Estaciones</h2><button class="btn2" data-a="testForm" style="height:36px;font-size:13px">Registrar test</button></div>' + est + '</section>';
+    '<section style="display:flex;flex-direction:column;gap:12px"><div class="row"><h2>Estaciones</h2><button class="btn2" data-a="testForm" style="height:36px;font-size:13px">Registrar tiempos</button></div>' + est + '</section>';
 }
 
 // ---------- 2 · Hoy ----------
+function dose(b) {
+  const o = [];
+  if (b.type === 'reps' && b.reps !== '') o.push(b.sets + ' series × ' + b.reps + ' reps');
+  else if (b.type === 'reps') o.push(b.sets + ' series');
+  if (b.type === 'reps' && b.kg !== '' && +b.kg > 0) o.push('+' + fmt1(b.kg) + ' kg');
+  if (b.type === 'check' && b.tk === 'rest') o.push(b.tr + ' series');
+  if (b.tk === 'rest') o.push((b.type === 'run' ? b.tr + ' repeticiones · recuperación ' : 'descanso ') + mmss(b.ts));
+  if (b.tk === 'interval') o.push(b.ts === 60 ? 'EMOM ' + b.tr + ' min' : 'Cada ' + mmss(b.ts) + ' × ' + b.tr);
+  if (b.tk === 'amrap' && !/^AMRAP/.test(b.n)) o.push('AMRAP ' + b.ts / 60 + ' min');
+  if (b.tk === 'amrap') o.push('máximas rondas');
+  if (b.tk === 'cd') o.push(b.ts / 60 + ' min');
+  if (b.tk === 'watch') o.push(b.tr > 1 ? b.tr + (b.id === 't5k' ? ' km' : ' rondas') + ' por tiempo' : 'por tiempo');
+  return o;
+}
+const TK = { rest: 'Descanso', interval: 'EMOM', amrap: 'AMRAP', cd: 'Cuenta', watch: 'Crono' };
 function scrHoy() {
-  const t = today0(), w0 = curW(), w = Math.max(0, Math.min(16, w0));
+  const t = today0(), w0 = curW(), w = hoyW(), prev = U.hoyW != null && U.hoyW !== Math.max(0, Math.min(16, w0));
   const ses = weekSessions(w), days = weekDays(w);
   let key = U.hoyKey && ses.find((s) => s.key === U.hoyKey) ? U.hoyKey : (ses.find((s) => s.key === ymd(t)) || ses.find((s) => s.date >= t) || ses[ses.length - 1] || {}).key;
   const cur = ses.find((s) => s.key === key);
   const n = days.length;
   const dayChips = DL.map((l, i) => { const on = days.includes(i), s = ses.find((x) => x.i === i), today = ymd(dateOf(w, i)) === ymd(t); return '<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><button data-a="day" data-i="' + i + '" aria-pressed="' + on + '" aria-label="' + DN[i] + (on ? ', entreno' : ', descanso') + (today ? ' (hoy)' : '') + '" style="width:44px;height:44px;border-radius:14px;border:1px solid ' + (today ? '#fff' : 'var(--line)') + ';background:' + (on ? 'var(--lime)' : 'var(--card2)') + ';color:' + (on ? '#0A0A0A' : 'var(--mute)') + ';font-weight:700">' + l + '</button><span class="xs" style="font-weight:600;color:' + (s ? '#fff' : '#52525B') + '">' + (s ? s.code : '—') + '</span></div>'; }).join('');
   let body = '';
-  if (w0 > 16) body = '<div class="empty">Plan terminado. Enhorabuena: cambia la fecha de tu próxima carrera en Ajustes para empezar otro.</div>';
+  const banner = prev ? '<section class="card2" style="gap:10px"><div class="xs lime" style="font-weight:700;letter-spacing:1px;text-transform:uppercase">Vista previa</div><div style="font-size:15px">Estás viendo la semana ' + w + '. Lo que apuntes se guarda en su día.</div><button class="btn2" data-a="hoyW" data-i="">Volver a esta semana</button></section>'
+    : w0 < 1 ? '<section class="card2" style="gap:10px"><div class="xs lime" style="font-weight:700;letter-spacing:1px;text-transform:uppercase">Semana de arranque</div><div style="font-size:15px">Ya entrenas con las sesiones de la fase Base. El plan de 16 semanas empieza el ' + fdate(planStart()) + '.</div></section>' : '';
+  if (w0 > 16 && !prev) body = '<div class="empty">Plan terminado. Enhorabuena: cambia la fecha de tu próxima carrera en Ajustes para empezar otro.</div>';
   else if (!cur) body = '<div class="empty">Marca al menos un día para tener sesiones esta semana.</div>';
   else {
     const sx = session(cur.code, w, cur.n), lg = S.logs[cur.key] || { items: {} };
@@ -378,11 +402,11 @@ function scrHoy() {
       '<section class="card2"><div style="display:flex;align-items:center;gap:12px"><span style="width:48px;height:44px;flex:none;border-radius:14px;background:var(--lime);color:#0A0A0A;display:flex;align-items:center;justify-content:center;font:700 14px \'Space Grotesk\',sans-serif">' + cur.code + '</span><div><div class="sg" style="font-size:19px;font-weight:700">' + esc(sx.title) + '</div><div class="sm mute">' + fdate(cur.date) + ' · ' + sx.mins + ' min · ' + sx.blocks.length + ' bloques · ' + dn + '/' + sx.blocks.length + ' hechos</div></div></div>' +
       (sx.deload ? '<div class="sm" style="color:var(--orange)">Semana de descarga: menos volumen y nada al fallo.</div>' : '') +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' + pm.map((k) => '<span class="pill">' + MN[k] + '</span>').join('') + '</div></section>' +
-      '<section style="display:flex;flex-direction:column;gap:8px"><h2 style="margin-bottom:4px">Ejercicios</h2>' + sx.blocks.map((b, i) => { const ok = !!lg.items?.[b.uid]?.ok; return '<div style="display:flex;gap:8px;align-items:stretch"><button data-a="ex" data-i="' + i + '" style="flex:1;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;align-items:center;gap:12px"><span style="width:32px;height:32px;flex:none;border-radius:16px;background:' + (ok ? 'var(--lime)' : '#23242A') + ';color:' + (ok ? '#0A0A0A' : '#fff') + ';display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700">' + (ok ? ico('check', 16) : i + 1) + '</span><span style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:15px;font-weight:600">' + esc(b.n) + '</span><span class="sm mute" style="line-height:1.35">' + esc(b.rx) + '</span><span class="xs lime" style="font-weight:600">' + b.p.split(',').map((k) => MN[k]).join(' · ') + '</span></span></button>' +
-        (b.tk ? '<button data-a="timer" data-i="' + i + '" aria-label="Temporizador de ' + esc(b.n) + '" style="width:64px;flex:none;background:var(--card);border:1px solid rgba(212,255,63,.35);border-radius:18px;color:var(--lime);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0">' + ico('timer', 24) + '<span class="xs" style="font-weight:700">' + (b.tk === 'watch' ? 'Crono' : b.tk === 'interval' ? 'EMOM' : mmss(b.ts)) + '</span></button>' : '') + '</div>'; }).join('') + '</section>' +
+      '<section style="display:flex;flex-direction:column;gap:8px"><h2 style="margin-bottom:4px">Ejercicios</h2>' + sx.blocks.map((b, i) => { const ok = !!lg.items?.[b.uid]?.ok; return '<div style="display:flex;gap:8px;align-items:stretch"><button data-a="ex" data-i="' + i + '" style="flex:1;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;align-items:center;gap:12px"><span style="width:32px;height:32px;flex:none;border-radius:16px;background:' + (ok ? 'var(--lime)' : '#23242A') + ';color:' + (ok ? '#0A0A0A' : '#fff') + ';display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700">' + (ok ? ico('check', 16) : i + 1) + '</span><span style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:15px;font-weight:600">' + esc(b.n) + '</span><span style="display:flex;flex-wrap:wrap;gap:4px">' + dose(b).map((d) => '<span class="pill" style="background:#26272B;color:#fff;font-size:12px">' + esc(d) + '</span>').join('') + '</span><span class="sm mute" style="line-height:1.35">' + esc(b.rx) + '</span><span class="xs lime" style="font-weight:600">' + b.p.split(',').map((k) => MN[k]).join(' · ') + '</span></span></button>' +
+        (b.tk ? '<button data-a="timer" data-i="' + i + '" aria-label="Temporizador de ' + esc(b.n) + '" style="width:64px;flex:none;background:var(--card);border:1px solid rgba(212,255,63,.35);border-radius:18px;color:var(--lime);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0">' + ico('timer', 24) + '<span style="font-size:10px;font-weight:700;text-transform:uppercase">' + TK[b.tk] + '</span><span class="xs" style="font-weight:700;color:#fff">' + (b.tk === 'watch' ? '' : b.tk === 'interval' ? b.tr + '′' : mmss(b.ts)) + '</span></button>' : '') + '</div>'; }).join('') + '</section>' +
       '<button class="btn" data-a="sessDone" style="' + (isDone(cur.key) ? 'background:var(--card2);color:var(--lime)' : '') + '">' + (isDone(cur.key) ? 'Sesión hecha ✓ · desmarcar' : 'Marcar sesión como hecha') + '</button>';
   }
-  return '<header><p class="sub">' + fdate(t) + ' · ' + (w0 < 1 ? 'Semana 0 · Tests' : w0 > 16 ? 'Plan terminado' : 'Semana ' + w0 + ' · ' + PH[phaseOf(w0)]) + '</p><h1>Entrenamiento de hoy</h1></header>' +
+  return '<header><p class="sub">' + fdate(t) + ' · ' + (w0 < 1 ? PH[0] : w0 > 16 ? 'Plan terminado' : 'Semana ' + w0 + ' · ' + PH[phaseOf(w0)]) + '</p><h1>' + (prev ? 'Semana ' + w : 'Entrenamiento de hoy') + '</h1></header>' + banner +
     '<section class="card"><div class="row"><h2 style="font-size:15px">Mis días esta semana</h2><span class="sm mute">' + (n ? (n >= 5 ? 'Plan de 4 días + Z2' : 'Plan de ' + n + (n === 1 ? ' día' : ' días')) : 'Sin días') + '</span></div><div class="g7">' + dayChips + '</div><p class="sm mute" style="margin:0">Toca un día para quitarlo o añadirlo solo esta semana. Los días habituales se cambian en Ajustes.</p></section>' + body;
 }
 
@@ -390,12 +414,12 @@ function scrHoy() {
 function scrPlan() {
   const w0 = curW(), sel = U.planW ?? Math.max(0, Math.min(16, w0));
   const doneW = Array.from({ length: 16 }, (_, i) => i + 1).filter((n) => n < w0 && weekStats(n).ok).length;
-  const tag = (n) => n === 16 ? 'Carrera' : isDeload(n) ? 'Descarga' : n === 11 || n === 13 ? 'Simul.' : n === 15 ? 'Test' : '';
+  const tag = (n) => n === 16 ? 'Carrera' : isDeload(n) ? 'Descarga' : n === 11 || n === 13 ? 'Simul.' : '';
   const cell = (n) => { const ws = weekStats(n), past = n < w0, cur = n === w0, s = n === sel; const bg = past && ws.ok ? 'var(--lime)' : cur ? '#1A1B1E' : 'var(--card2)', fg = past && ws.ok ? '#0A0A0A' : past ? 'var(--orange)' : cur ? '#fff' : 'var(--mute)'; return '<button data-a="planW" data-i="' + n + '" aria-pressed="' + s + '" style="height:60px;border-radius:14px;border:2px solid ' + (s ? '#fff' : cur ? 'var(--lime)' : 'transparent') + ';background:' + bg + ';color:' + fg + ';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0"><span class="sg" style="font-size:16px;font-weight:700">S' + n + '</span><span style="font-size:9px;font-weight:700;text-transform:uppercase">' + tag(n) + '</span></button>'; };
   const grid = [1, 2, 3, 4].map((p) => '<div style="display:grid;grid-template-columns:76px repeat(4,minmax(0,1fr));gap:6px;align-items:center"><span class="sm" style="font-weight:600;color:#D4D4D8">' + PH[p] + '</span>' + [1, 2, 3, 4].map((k) => cell((p - 1) * 4 + k)).join('') + '</div>').join('');
   const ph = phaseOf(sel), ss = weekSessions(sel), ws = weekStats(sel);
-  const goals = ['Tests de partida: 5 km, dominadas, pecho a barra, fondos en barra recta, remo y wall balls.', 'Motor aeróbico y técnica de las 8 estaciones con cargas al 50–70 %.', 'Subir umbral y fuerza; primeros bloques de running comprometido al 70–90 %.', 'Ritmo de carrera con fatiga y estaciones al 100 %. Simulación completa en la semana 11.', 'Llegar fresco: simulación (13), media (14), mini (15) y carrera.'];
-  const bar = sel <= 0 ? 'Tests de dominadas y fondos' : sel <= 3 ? 'Lastradas de +10 a +15 kg, pecho a barra y transición' : sel === 4 ? 'Descarga' : sel <= 7 ? 'Intentos libres de muscle up: el primero' : sel === 8 ? 'Retest de dominadas y muscle up' : sel <= 11 ? 'EMOM de muscle up + lastradas hasta +20 kg' : sel === 12 ? 'Descarga: EMOM corto' : sel <= 14 ? 'Mantener: series cortas de muscle up' : sel === 15 ? 'Test: muscle ups seguidos y 3RM lastrada' : 'Sin barra';
+  const goals = ['Semana de arranque: sesiones de la fase Base para empezar a entrenar ya.', 'Motor aeróbico y técnica de las 8 estaciones con cargas al 50–70 %.', 'Subir umbral y fuerza; primeros bloques de running comprometido al 70–90 %.', 'Ritmo de carrera con fatiga y estaciones al 100 %. Simulación completa en la semana 11.', 'Llegar fresco: simulación (13), media (14), mini (15) y carrera.'];
+  const bar = sel <= 0 ? 'Lastradas con +10 kg, pecho a barra y transición' : sel <= 3 ? 'Lastradas de +10 a +15 kg, pecho a barra y transición' : sel === 4 ? 'Descarga' : sel <= 7 ? 'Intentos libres de muscle up: el primero' : sel === 8 ? 'Lastradas suaves e intentos de muscle up' : sel <= 11 ? 'EMOM de muscle up + lastradas hasta +20 kg' : sel === 12 ? 'Descarga: EMOM corto' : sel <= 14 ? 'Mantener: series cortas de muscle up' : sel === 15 ? 'Muscle up suelto, sin fatigar' : 'Sin barra';
   return '<header><p class="sub">Carrera: ' + fdate(pYmd(S.settings.race)) + ' ' + pYmd(S.settings.race).getFullYear() + '</p><h1>Plan</h1></header>' +
     '<section class="card"><div class="row"><span class="sg" style="font-size:22px;font-weight:700">' + (w0 < 1 ? 'Empieza el ' + fdate(planStart()) : w0 > 16 ? 'Plan terminado' : 'Semana ' + w0 + ' de 16') + '</span><span class="sm mute">' + doneW + '/16 hechas</span></div><div style="height:10px;border-radius:5px;background:#26272B;overflow:hidden"><div style="width:' + (doneW / 16 * 100).toFixed(0) + '%;height:100%;background:var(--lime);border-radius:5px"></div></div></section>' +
     '<section class="card"><div style="display:flex;gap:14px" class="xs mute"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--lime);margin-right:5px"></i>Hecha</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid var(--lime);margin-right:5px"></i>En curso</span><span style="color:var(--orange)">Naranja: incompleta</span></div>' +
@@ -476,7 +500,7 @@ function pageAjustes() {
 
 // ---------- fichas ----------
 function curSession() {
-  const w = Math.max(0, Math.min(16, curW())), ses = weekSessions(w), t = today0();
+  const w = hoyW(), ses = weekSessions(w), t = today0();
   const key = U.hoyKey && ses.find((s) => s.key === U.hoyKey) ? U.hoyKey : (ses.find((s) => s.key === ymd(t)) || ses.find((s) => s.date >= t) || ses[ses.length - 1] || {}).key;
   const cur = ses.find((s) => s.key === key); if (!cur) return null;
   return { cur, sx: session(cur.code, w, cur.n), w };
@@ -489,11 +513,11 @@ function sheetEx(i) {
   if (b.type === 'reps') f = '<div class="lrow lhd"><span>Serie</span><span style="text-align:center">kg</span><span style="text-align:center">Reps</span><span style="text-align:center">Hecha</span></div>' + Array.from({ length: b.sets }, (_, k) => { const s = it.sets?.[k] || {}; return '<div class="lrow"><span style="font-weight:600">Serie ' + (k + 1) + '</span>' + I('kg' + k, s.kg ?? '', b.kg === 0 ? '0' : b.kg ?? '', 'Kilos serie ' + (k + 1)) + I('rp' + k, s.reps ?? '', b.reps, 'Repeticiones serie ' + (k + 1), 'numeric') + '<input type="checkbox" id="ok' + k + '" aria-label="Serie ' + (k + 1) + ' hecha"' + (s.ok ? ' checked' : '') + ' style="width:24px;height:24px;accent-color:#D4FF3F;justify-self:center"></div>'; }).join('');
   else if (b.type === 'time') f = Array.from({ length: b.sets }, (_, k) => '<div class="g2" style="align-items:center"><span style="font-weight:600">' + (b.sets > 1 ? 'Ronda ' + (k + 1) : 'Tiempo') + '</span>' + I('tm' + k, it.times?.[k] ?? '', 'mm:ss', 'Tiempo ' + (k + 1), 'numeric') + '</div>').join('');
   else if (b.type === 'int') f = '<div class="g2" style="align-items:center"><label for="cnt" style="font-weight:600">Intentos válidos</label>' + I('cnt', it.cnt ?? '', '0 de ' + b.sets, 'Intentos válidos', 'numeric') + '</div>';
-  else if (b.type === 'count') f = '<div class="g2" style="align-items:center"><label for="cnt" style="font-weight:600">Resultado (' + b.unit + ')</label>' + I('cnt', it.cnt ?? '', '', 'Resultado', 'decimal') + '</div>';
+  else if (b.type === 'count') f = '<div class="g2" style="align-items:center"><label for="cnt" style="font-weight:600">Resultado (' + b.unit + ')</label>' + I('cnt', it.cnt ?? (b.tk === 'amrap' && T.b?.uid === b.uid && T.laps.length ? T.laps.length : ''), '', 'Resultado', 'decimal') + '</div>';
   else if (b.type === 'run') f = '<div class="g3" style="gap:10px"><div class="fld"><label for="rk">Distancia (km)</label>' + I('rk', it.km ?? '', '8,0', 'Distancia') + '</div><div class="fld"><label for="rt">Tiempo</label>' + I('rt', it.time ?? '', '44:30', 'Tiempo', 'numeric') + '</div><div class="fld"><label for="rf">FC media</label>' + I('rf', it.fc ?? '', '135', 'FC media', 'numeric') + '</div></div><p class="xs mute" style="margin:0">Se guarda también en Running.</p>';
   else if (b.type === 'sim') f = '<div class="g2" style="gap:10px">' + STN.map((n, k) => '<div class="fld"><label for="sm' + k + '">' + n + '</label>' + I('sm' + k, it.st?.[k] ?? '', 'mm:ss', n, 'numeric') + '</div>').join('') + '<div class="fld"><label for="smT">Tiempo total</label>' + I('smT', it.total ?? '', 'h:mm:ss', 'Tiempo total', 'numeric') + '</div></div><p class="xs mute" style="margin:0">Los tiempos de estación alimentan tus gráficas de Inicio.</p>';
   else f = '<label style="display:flex;align-items:center;gap:12px;font-weight:600"><input type="checkbox" id="chk"' + (it.ok ? ' checked' : '') + ' style="width:24px;height:24px;accent-color:#D4FF3F">Hecho</label>';
-  return '<div class="grab"></div><div class="row" style="align-items:flex-start"><div><div class="sg" style="font-size:22px;font-weight:700">' + esc(b.n) + '</div><div class="sm mute">' + esc(b.rx) + '</div></div><button class="ic" data-a="closeSheet" aria-label="Cerrar">' + ico('x', 18) + '</button></div>' +
+  return '<div class="grab"></div><div class="row" style="align-items:flex-start"><div><div class="sg" style="font-size:22px;font-weight:700">' + esc(b.n) + '</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0">' + dose(b).map((d) => '<span class="pill" style="background:#26272B;color:#fff">' + esc(d) + '</span>').join('') + '</div><div class="sm mute">' + esc(b.rx) + '</div></div><button class="ic" data-a="closeSheet" aria-label="Cerrar">' + ico('x', 18) + '</button></div>' +
     '<div style="align-self:center;width:326px;max-width:100%">' + muscleMap(b.p, b.s) + '</div>' +
     (b.tk ? '<button class="btn2" data-a="timer" data-i="' + i + '" style="display:flex;align-items:center;justify-content:center;gap:8px;color:var(--lime)">' + ico('timer', 20) + 'Abrir temporizador</button>' : '') +
     '<h3 style="margin:0;font-size:15px;font-family:Inter">Registro</h3>' + f +
@@ -536,7 +560,7 @@ const tEl = () => (T.run ? T.acc + (Date.now() - T.at) : T.acc);
 function sheetTimer() {
   return '<div class="grab"></div><div class="row" style="align-items:flex-start"><div><div class="xs lime" id="tmMode" style="font-weight:700;letter-spacing:1px;text-transform:uppercase"></div><div class="sg" style="font-size:22px;font-weight:700">' + esc(T.b.n) + '</div></div><button class="ic" data-a="closeSheet" aria-label="Cerrar temporizador">' + ico('x', 18) + '</button></div>' +
     '<div class="ring"><svg width="280" height="280" viewBox="0 0 280 280" aria-hidden="true"><circle cx="140" cy="140" r="120" fill="none" stroke="#26272B" stroke-width="16"/><circle id="tmArc" cx="140" cy="140" r="120" fill="none" stroke="#D4FF3F" stroke-width="16" stroke-linecap="round" stroke-dasharray="753.98" stroke-dashoffset="753.98" transform="rotate(-90 140 140)"/></svg><div class="c" role="timer"><span class="sm mute" id="tmPh" style="font-weight:600;text-transform:uppercase;letter-spacing:1px"></span><span class="sg" id="tmBig" style="font-size:64px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums"></span><span id="tmR" style="font-weight:600"></span></div></div>' +
-    '<div class="ctl"><button class="s" data-a="tReset" aria-label="Reiniciar">' + ico('reset', 24) + '</button><button class="p" data-a="tToggle" id="tmP" aria-label="Empezar">' + ico('play', 36) + '</button><button class="s" data-a="tSide" id="tmS" aria-label="' + (T.b.tk === 'watch' ? 'Marcar vuelta' : 'Saltar') + '">' + ico(T.b.tk === 'watch' ? 'flag' : 'skip', 24) + '</button></div>' +
+    '<div class="ctl"><button class="s" data-a="tReset" aria-label="Reiniciar">' + ico('reset', 24) + '</button><button class="p" data-a="tToggle" id="tmP" aria-label="Empezar">' + ico('play', 36) + '</button><button class="s" data-a="tSide" id="tmS" aria-label="' + (T.b.tk === 'watch' ? 'Marcar vuelta' : T.b.tk === 'amrap' ? 'Sumar ronda' : 'Saltar') + '">' + ico(T.b.tk === 'watch' || T.b.tk === 'amrap' ? 'flag' : 'skip', 24) + '</button></div>' +
     '<p class="sm mute" id="tmHint" style="margin:0;text-align:center"></p><div id="tmLaps" style="display:flex;flex-direction:column;gap:6px"></div>';
 }
 function tDraw() {
@@ -544,6 +568,7 @@ function tDraw() {
   const e = tEl() / 1000; let big, ph, r, fr, mode, hint;
   if (b.tk === 'interval') { const rn = Math.min(b.tr, Math.floor(e / b.ts) + 1); big = mmss(T.fin ? 0 : Math.ceil(b.ts - (e % b.ts))); fr = T.fin ? 1 : (e % b.ts) / b.ts; mode = 'EMOM · cada ' + mmss(b.ts) + ' × ' + b.tr; ph = T.fin ? 'Terminado' : T.run ? 'Ronda en curso' : 'Listo'; r = 'Ronda ' + rn + ' de ' + b.tr; hint = 'Pasa de ronda solo. Haz el trabajo al empezar cada ronda y descansa el resto.'; }
   else if (b.tk === 'rest') { big = mmss(Math.ceil(b.ts - e)); fr = e / b.ts; mode = 'Descanso entre series · ' + mmss(b.ts); ph = T.run ? 'Descansando' : T.fin ? 'Series completas' : 'Listo'; r = 'Serie ' + Math.min(b.tr, T.sets + 1) + ' de ' + b.tr; hint = 'Pulsa al terminar cada serie: cuenta el descanso y avisa al acabar.'; }
+  else if (b.tk === 'amrap' || b.tk === 'cd') { const am = b.tk === 'amrap'; big = mmss(T.fin ? 0 : Math.ceil(b.ts - e)); fr = T.fin ? 1 : e / b.ts; mode = (am ? 'AMRAP · ' : 'Cuenta atrás · ') + b.ts / 60 + ' min'; ph = T.fin ? 'Tiempo' : T.run ? (am ? 'Máximas rondas' : 'En marcha') : 'Listo'; r = am ? T.laps.length + (T.laps.length === 1 ? ' ronda completa' : ' rondas completas') : ''; hint = am ? 'Toca la bandera al acabar cada ronda. Avisa a mitad y al final.' : 'Avisa al terminar el tiempo.'; }
   else { big = mmss(e); fr = (e % 60) / 60; mode = 'Cronómetro · ' + b.tr + ' rondas'; ph = T.run ? 'En marcha' : 'Listo'; r = 'Ronda ' + Math.min(b.tr, T.laps.length + 1) + ' de ' + b.tr; hint = 'Marca una vuelta al acabar cada ronda.'; }
   const $ = (id) => document.getElementById(id);
   $('tmMode').textContent = mode; $('tmBig').textContent = big; $('tmPh').textContent = ph; $('tmR').textContent = r; $('tmHint').textContent = hint;
@@ -555,12 +580,13 @@ function tDraw() {
 function tTick() {
   const b = T.b; if (!b) return; const e = tEl();
   if (b.tk === 'interval') { const r = Math.floor(e / 1000 / b.ts); if (r !== T.lastR) { if (T.lastR != null) beep(); T.lastR = r; } if (e >= b.ts * b.tr * 1000) { tStop(); T.acc = b.ts * b.tr * 1000; T.fin = true; beep(); } }
+  if ((b.tk === 'amrap' || b.tk === 'cd') && !T.fin) { if (b.tk === 'amrap' && !T.half && e >= b.ts * 500) { T.half = true; beep(); } if (e >= b.ts * 1000) { tStop(); T.acc = b.ts * 1000; T.fin = true; beep(); } }
   if (b.tk === 'rest' && e >= b.ts * 1000) { tStop(); T.acc = 0; T.sets = Math.min(b.tr, T.sets + 1); T.fin = T.sets >= b.tr; beep(); }
   tDraw();
 }
 function tStop() { if (T.run) { T.acc = tEl(); T.run = false; } clearInterval(T.iv); T.iv = null; }
 function tStart() { T.run = true; T.at = Date.now(); clearInterval(T.iv); T.iv = setInterval(tTick, 200); }
-function openTimer(i) { const c = curSession(); if (!c) return; tStop(); Object.assign(T, { b: c.sx.blocks[i], acc: 0, sets: 0, laps: [], fin: false, lastR: null }); openSheet(sheetTimer()); U.sheet = 'timer'; tDraw(); }
+function openTimer(i) { const c = curSession(); if (!c) return; tStop(); Object.assign(T, { b: c.sx.blocks[i], acc: 0, sets: 0, laps: [], fin: false, lastR: null, half: false }); openSheet(sheetTimer()); U.sheet = 'timer'; tDraw(); }
 
 // ---------- capas ----------
 function openSheet(html) { const ov = document.getElementById('ov'); document.getElementById('sheet').innerHTML = html; ov.classList.add('on'); document.body.style.overflow = 'hidden'; }
@@ -574,12 +600,15 @@ function drawTabs() { document.getElementById('tabs').innerHTML = TABS.map(([l, 
 function setBar() { document.querySelector('.tb').style.display = U.page ? 'none' : ''; }
 function blobTo(i, stretch) { blob.classList.remove('drag'); blob.style.left = i * 20 + '%'; blob.style.transform = stretch ? 'scale(1.3,.88)' : 'scale(1)'; if (stretch) setTimeout(() => (blob.style.transform = 'scale(1)'), 240); }
 function goTab(i) { const moved = i !== U.tab; U.tab = i; drawTabs(); blobTo(i, moved); render(); window.scrollTo(0, 0); }
-let drag = null;
-track.addEventListener('pointerdown', (e) => { drag = { x0: e.clientX, moved: false }; try { track.setPointerCapture(e.pointerId); } catch (_) {} blob.style.transform = 'scale(1.1)'; });
-track.addEventListener('pointermove', (e) => { if (!drag) return; if (Math.abs(e.clientX - drag.x0) > 5) drag.moved = true; if (!drag.moved) return; const r = track.getBoundingClientRect(); const f = Math.min(0.9, Math.max(0.1, (e.clientX - r.left) / r.width)); blob.classList.add('drag'); blob.style.left = 'calc(' + (f * 100).toFixed(2) + '% - 10%)'; blob.style.transform = 'scale(1.16,1.2)'; });
-const endDrag = (e) => { if (!drag) return; const r = track.getBoundingClientRect(); const i = Math.max(0, Math.min(4, Math.floor((e.clientX - r.left) / r.width * 5))); drag = null; goTab(i); };
-track.addEventListener('pointerup', endDrag);
-track.addEventListener('pointercancel', () => { drag = null; blobTo(U.tab, false); });
+let drag = null, lastTap = 0;
+const nav = document.querySelector('.tb');
+const tabAt = (x) => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(4, Math.floor((x - r.left) / r.width * 5))); };
+nav.addEventListener('pointerdown', (e) => { drag = { x0: e.clientX, x: e.clientX, id: e.pointerId, moved: false }; try { nav.setPointerCapture(e.pointerId); } catch (_) {} blob.style.transform = 'scale(1.1)'; });
+nav.addEventListener('pointermove', (e) => { if (!drag || e.pointerId !== drag.id) return; drag.x = e.clientX; if (Math.abs(e.clientX - drag.x0) > 12) drag.moved = true; if (!drag.moved) return; const r = track.getBoundingClientRect(); const f = Math.min(0.9, Math.max(0.1, (e.clientX - r.left) / r.width)); blob.classList.add('drag'); blob.style.left = 'calc(' + (f * 100).toFixed(2) + '% - 10%)'; blob.style.transform = 'scale(1.16,1.2)'; });
+const endDrag = (e) => { if (!drag) return; const x = e.type === 'pointercancel' ? drag.x : e.clientX; const i = tabAt(drag.moved ? x : drag.x0); drag = null; lastTap = Date.now(); goTab(i); };
+nav.addEventListener('pointerup', endDrag);
+nav.addEventListener('pointercancel', endDrag);
+nav.addEventListener('click', (e) => { if (Date.now() - lastTap < 600) return; const t = e.target.closest('[data-tab]'); goTab(t ? +t.dataset.tab : tabAt(e.clientX)); });
 
 // ---------- render y eventos ----------
 function render() {
@@ -612,14 +641,15 @@ document.addEventListener('click', async (e) => {
   else if (a === 'goHoy') { U.hoyKey = el.dataset.k; goTab(1); }
   else if (a === 'st') { U.stSel = i; render(); }
   else if (a === 'hoyKey') { U.hoyKey = el.dataset.k; render(); }
+  else if (a === 'hoyW') { U.hoyW = el.dataset.i === '' ? null : +el.dataset.i; U.hoyKey = null; render(); scrollTo(0, 0); }
   else if (a === 'day') { const w = Math.max(0, Math.min(16, curW())); const d = weekDays(w); const nd = d.includes(i) ? d.filter((x) => x !== i) : [...d, i]; await put('weeks', 'w' + w, { days: nd.sort((x, y) => x - y) }); render(); }
   else if (a === 'ex') { U.sheet = 'ex'; openSheet(sheetEx(i)); }
   else if (a === 'saveEx') saveEx(i);
   else if (a === 'timer') openTimer(i);
   else if (a === 'closeSheet') closeSheet();
-  else if (a === 'tToggle') { if (T.run) tStop(); else { if (T.fin) { if (T.b.tk === 'rest' && T.sets >= T.b.tr) return; T.acc = 0; T.fin = false; T.lastR = null; } tStart(); } tDraw(); }
+  else if (a === 'tToggle') { if (T.run) tStop(); else { if (T.fin) { if (T.b.tk === 'rest' && T.sets >= T.b.tr) return; T.acc = 0; T.fin = false; T.lastR = null; T.half = false; if (T.b.tk === 'amrap') T.laps = []; } tStart(); } tDraw(); }
   else if (a === 'tReset') { tStop(); Object.assign(T, { acc: 0, sets: 0, laps: [], fin: false, lastR: null }); tDraw(); }
-  else if (a === 'tSide') { const b = T.b; if (b.tk === 'watch') { if (T.run && T.laps.length < b.tr) T.laps.push(tEl() / 1000); } else if (b.tk === 'interval') { const r = Math.floor(tEl() / 1000 / b.ts) + 1; if (r < b.tr) { T.acc = r * b.ts * 1000; T.at = Date.now(); } } else { tStop(); T.acc = 0; T.sets = Math.min(b.tr, T.sets + 1); T.fin = T.sets >= b.tr; } tDraw(); }
+  else if (a === 'tSide') { const b = T.b; if (b.tk === 'watch') { if (T.run && T.laps.length < b.tr) T.laps.push(tEl() / 1000); } else if (b.tk === 'amrap') { if (T.run) T.laps.push(tEl() / 1000); } else if (b.tk === 'cd') { tStop(); T.acc = b.ts * 1000; T.fin = true; } else if (b.tk === 'interval') { const r = Math.floor(tEl() / 1000 / b.ts) + 1; if (r < b.tr) { T.acc = r * b.ts * 1000; T.at = Date.now(); } } else { tStop(); T.acc = 0; T.sets = Math.min(b.tr, T.sets + 1); T.fin = T.sets >= b.tr; } tDraw(); }
   else if (a === 'sessDone') { const c = curSession(); if (!c) return; const lg = { code: c.cur.code, w: c.w, items: {}, ...(S.logs[c.cur.key] || {}) }; lg.done = !lg.done; await put('logs', c.cur.key, lg); toast(lg.done ? 'Sesión hecha' : 'Desmarcada'); render(); }
   else if (a === 'planW') { U.planW = i; render(); }
   else if (a === 'bodyM') { U.bodyM = i; render(); }
